@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Lint with pyflakes
+        run: pyflakes src/hypothesis_paymos tests
+
+      - name: Verify Hypothesis entry-point registration in all import orders
+        run: |
+          python -W error -c "import hypothesis; from hypothesis import find, strategies as st; from hypothesis_paymos import InvoiceStatus, ProblemDetails, PaymosWebhookEvent; assert isinstance(find(st.from_type(InvoiceStatus), lambda _: True), InvoiceStatus); assert isinstance(find(st.from_type(ProblemDetails), lambda _: True), ProblemDetails); assert isinstance(find(st.from_type(PaymosWebhookEvent), lambda _: True), PaymosWebhookEvent)"
+          python -W error -c "import hypothesis_paymos; from hypothesis import find, strategies as st; assert isinstance(find(st.from_type(hypothesis_paymos.ProblemDetails), lambda _: True), hypothesis_paymos.ProblemDetails)"
+          python -W error -c "from hypothesis_paymos.strategies import paymos_amounts; from hypothesis import find, strategies as st; from hypothesis_paymos import InvoiceStatus; assert isinstance(find(st.from_type(InvoiceStatus), lambda _: True), InvoiceStatus)"
+
+      - name: Run pytest suite with warnings as errors
+        run: pytest -W error -v
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Validate distribution metadata with twine
+        run: twine check --strict dist/*
