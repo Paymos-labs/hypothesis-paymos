@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hypothesis-paymos"
-version = "1.0.0"
+version = "1.0.1"
 description = "Hypothesis property-based testing strategies for Paymos Merchant API v1, webhooks, Hosted Checkout URLs, RFC 9457 ProblemDetails, and secret redaction"
 readme = "README.md"
 license = "MIT"
